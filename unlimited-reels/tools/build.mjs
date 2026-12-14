@@ -89,6 +89,8 @@ const scenes = film.scenes.map((s, i) => {
   return sc;
 });
 const total = r2(t + (film.tail ?? 0.6));
+// the last scene's slot runs to the end of the video: a slot that ends early shows blank frames
+scenes[scenes.length - 1].dur = r2(total - scenes[scenes.length - 1].start);
 
 // words timed by character weight across their clip (no whisper model offline)
 function timeWords(sc) {

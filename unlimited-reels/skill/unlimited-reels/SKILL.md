@@ -93,7 +93,7 @@ Repeat for `out/<id>-horizontal`. Problems seen while making the five films, and
 | `duplicate_audio_track` | Shorten the effect (`dur`, `fadeOut`) so it ends before the next one |
 | A script error such as `i is not defined` | An expression was left un-interpolated inside a template string |
 | An SVG arc draws a balloon instead of a notch | Flip the sweep flag |
-| The film ends on a blank ground colour | Set `fadeOut: 0` on the last scene |
+| The film ends on a blank ground colour | Set `fadeOut: 0` on the last scene. The build also stretches the last scene's slot over the `tail`: a slot that ends before the video does goes blank |
 | Every word estimate is bunched together | Split the line into pieces |
 
 ## 5. Render
