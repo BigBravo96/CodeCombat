@@ -10,7 +10,7 @@ tools/render.sh films/koi-pond.mjs     # -> renders/koi-pond-vertical.mp4, rende
 | Style | Film | Length | Vertical | Horizontal |
 |---|---|---|---|---|
 | Bedtime story | The Fox Who Counted Stars | 41 s | [mp4](renders/bedtime-fox-vertical.mp4) | [mp4](renders/bedtime-fox-horizontal.mp4) |
-| Kids' animation | Pip Paints a Rainbow | 26 s | [mp4](renders/kids-pip-rainbow-vertical.mp4) | [mp4](renders/kids-pip-rainbow-horizontal.mp4) |
+| Kids' animation | Pip Paints a Rainbow | 25 s | [mp4](renders/kids-pip-rainbow-vertical.mp4) | [mp4](renders/kids-pip-rainbow-horizontal.mp4) |
 | Koi pond | Koi Pond | 36 s | [mp4](renders/koi-pond-vertical.mp4) | [mp4](renders/koi-pond-horizontal.mp4) |
 | Illustrated short | The Lighthouse Keeper | 45 s | [mp4](renders/lighthouse-illustrated-vertical.mp4) | [mp4](renders/lighthouse-illustrated-horizontal.mp4) |
 | 20-second explainer | Why Is the Sky Blue? | 20 s | [mp4](renders/sky-blue-explainer-vertical.mp4) | [mp4](renders/sky-blue-explainer-horizontal.mp4) |
