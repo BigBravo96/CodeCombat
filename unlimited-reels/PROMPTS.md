@@ -47,3 +47,9 @@ The five ideas used here, one per style:
 3. "A calm, ambient top-down koi pond to relax to."
 4. "A short illustrated storybook film about a lighthouse keeper who guides a lost boat home in a storm."
 5. "A 20-second explainer on why the sky is blue."
+
+## Serial: short parts plus one full film
+
+> Make an original anthology-style story (Twilight Zone / Black Mirror in tone, not their characters or episodes) in <N> short parts of about a minute each. Each part ends on a cliffhanger with a hard cut to a "to be continued, Part N+1" card. Parts after the first open with a 5-second "Previously" recap. Write every scene once, tagged with its part, and assemble the parts and one full-length film from the same scenes: the full film has a title card and chapter cards, and no recaps or next-part cards. Give each character their own voice and caption colour. Render the parts vertical and horizontal and the full film in both, then give me the paths.
+
+This is the prompt used for "Two Seconds Early" (`films/serial/two-seconds-early.mjs`).

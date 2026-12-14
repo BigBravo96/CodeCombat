@@ -113,6 +113,16 @@ A 40 s film takes about a minute per cut on a laptop-class CPU.
 
 Write a new sentence, add a plan to `PLANS.md`, copy the closest existing film as a starting point, change the art and the script, then run steps 4 and 5. Reuse the rigs: the fox, Pip, the koi and the lighthouse are plain functions.
 
+## Serials: parts with cliffhangers plus one full film
+
+For a story told in episodes, see `films/serial/two-seconds-early.mjs`:
+
+- Write each scene once in a `STORY` array, tagged `part` and optionally `role: "recap" | "cliff"`. `makeFilm(n | "full")` assembles each cut. Each part gets a "PART N" tag over its opening, a recap (parts 2+), a smash cut on the cliff (`fadeOut: 0`, next card `fadeIn: 0`) and a "to be continued" card. The full film gets a title card and chapter cards, and drops the recaps and next-part cards.
+- One small file per cut (`films/<id>.mjs` exporting `makeFilm(...)`), so `tools/render.sh` works unchanged: the file name must equal the film id.
+- Dialogue: a piece in `say` may be `{ text, who, voice, speed, af, gap }`. `af` is an ffmpeg filter (a robot or phone voice; include `loudnorm` so the levels match). `captionStyle.voiceColors[who]` colours that speaker's captions. `ctx.pieces` gives who speaks when, to pulse a light or a meter.
+- `film.bed` runs an ambience under the whole film, `film.fonts` ships extra font files from `lib/fonts/`, and `film.zoomV` magnifies the vertical cut.
+- End every part on a question that the next part answers.
+
 ## Substitutes for paid or unavailable tools
 
 | The usual tool | Used here instead |
@@ -121,5 +131,5 @@ Write a new sentence, add a plan to `PLANS.md`, copy the closest existing film a
 | Whisper word timestamps | Each line voiced in pieces; word times inside a piece estimated by character weight |
 | Image model (Midjourney, Flux…) | SVG drawn in code: vector rigs, watercolour washes from turbulence displacement, boiling ink, paper grain |
 | Blender / 3D | 2D layered parallax and camera push-ins in SVG |
-| Music bed (Suno, HeyGen catalogue, MusicGen) | None, voice and a few free effects only (MusicGen needs a model download) |
+| Music bed (Suno, HeyGen catalogue, MusicGen) | None, or an ambient drone generated with ffmpeg (`film.bed`; MusicGen needs a model download) |
 | Sound-effect library | The bundled Pixabay effects in `lib/sfx/` |

@@ -33,3 +33,4 @@ All files are distributed under the [Pixabay Content License](https://pixabay.co
 - Redistribution as part of derivative works (such as videos rendered with HyperFrames)
 
 without any attribution requirement.
+- `drone-dread.mp3`: generated here with ffmpeg (detuned sine tones plus filtered brown noise); free to use.

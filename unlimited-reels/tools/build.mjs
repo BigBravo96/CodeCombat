@@ -46,7 +46,7 @@ if (args.includes("--script")) {
     if (!s.say) return;
     if (Array.isArray(s.say)) {
       console.log(`${id}  (one file ${id}.m4a, or one per piece for exact beats)`);
-      s.say.forEach((t, k) => console.log(`   ${id}-${k + 1}   ${t}`));
+      s.say.forEach((t, k) => console.log(`   ${id}-${k + 1}   ${typeof t === "string" ? t : `[${t.who || t.voice}] ${t.text}`}`));
     } else console.log(`${id}   ${s.say}`);
   });
   console.log("\nTips: quiet room, phone 20 cm away, one take per file. Leading and trailing silence is trimmed for you.");
@@ -80,7 +80,8 @@ function probe(file) {
       .trim(),
   );
 }
-function voice(text, voiceId, speed, rec = null) {
+// af: an optional ffmpeg audio filter applied to the voice (a robot, a phone line, an old tape)
+function voice(text, voiceId, speed, rec = null, af = null) {
   if (rec) return useRecording(rec);
   const key = createHash("sha1").update(`${voiceId}|${speed}|${text}`).digest("hex").slice(0, 12);
   const out = path.join(ROOT, "cache", "vo", `${key}.wav`);
@@ -91,45 +92,57 @@ function voice(text, voiceId, speed, rec = null) {
       stdio: ["ignore", "ignore", "inherit"],
     });
   }
-  return { file: out, dur: probe(out) };
+  if (!af) return { file: out, dur: probe(out) };
+  const fkey = createHash("sha1").update(`${key}|${af}`).digest("hex").slice(0, 12);
+  const fout = path.join(ROOT, "cache", "vo", `fx-${fkey}.wav`);
+  if (!fs.existsSync(fout)) execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-ac", "1", "-ar", "44100", "-af", af, fout]);
+  return { file: fout, dur: probe(fout) };
 }
 
 // A line is a string, or an array of pieces voiced one by one and joined with a gap:
 // each piece's span is then exact, so beats can land on it ("One." "Two." "Three.").
+// A piece may be an object { text, voice, speed, af, gap, who } so one scene can hold a
+// dialogue: each speaker has their own voice, filter and caption colour (captionStyle.voiceColors).
 function voiceLine(say, voiceId, speed, gap, sceneId) {
   const whole = findRecording(sceneId);
-  if (!Array.isArray(say) || (whole && !say.some((_, i) => findRecording(`${sceneId}-${i + 1}`)))) {
-    const text = Array.isArray(say) ? say.join(" ") : say;
+  const norm = (Array.isArray(say) ? say : [say]).map((x) => (typeof x === "string" ? { text: x } : x));
+  const plain = norm.every((x) => !x.voice && !x.af && !x.speed && x.gap == null);
+  if (!Array.isArray(say) || (plain && whole && !say.some((_, i) => findRecording(`${sceneId}-${i + 1}`)))) {
+    const text = norm.map((x) => x.text).join(" ");
     const v = voice(text, voiceId, speed, whole);
-    return { ...v, pieces: [{ text, start: 0, dur: v.dur }] };
+    return { ...v, pieces: [{ text, start: 0, dur: v.dur, voice: voiceId, who: norm[0].who || null, i: 0 }] };
   }
-  const parts = say.map((t, i) => voice(t, voiceId, speed, findRecording(`${sceneId}-${i + 1}`)));
-  const key = createHash("sha1").update(parts.map((x) => x.file).join("|") + gap).digest("hex").slice(0, 12);
+  const parts = norm.map((x, i) => voice(x.text, x.voice || voiceId, x.speed || speed, findRecording(`${sceneId}-${i + 1}`), x.af || null));
+  const gaps = norm.map((x) => x.gap ?? gap);
+  const key = createHash("sha1").update(parts.map((x) => x.file).join("|") + gaps.join(",")).digest("hex").slice(0, 12);
   const out = path.join(ROOT, "cache", "vo", `join-${key}.wav`);
   if (!fs.existsSync(out)) {
     const inputs = parts.flatMap((x) => ["-i", x.file]);
-    const chain = parts.map((_, i) => (i < parts.length - 1 ? `[${i}:a]apad=pad_dur=${gap}[a${i}];` : `[${i}:a]anull[a${i}];`)).join("");
+    const chain = parts
+      .map((_, i) => `[${i}:a]aformat=sample_rates=44100:channel_layouts=mono${i < parts.length - 1 ? `,apad=pad_dur=${gaps[i]}` : ""}[a${i}];`)
+      .join("");
     const cat = parts.map((_, i) => `[a${i}]`).join("") + `concat=n=${parts.length}:v=0:a=1[o]`;
     execFileSync("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex", chain + cat, "-map", "[o]", out]);
   }
   let t = 0;
   const pieces = parts.map((x, i) => {
-    const pc = { text: say[i], start: t, dur: x.dur };
-    t += x.dur + gap;
+    const pc = { text: norm[i].text, start: t, dur: x.dur, voice: norm[i].voice || voiceId, who: norm[i].who || null, i };
+    t += x.dur + gaps[i];
     return pc;
   });
   return { file: out, dur: probe(out), pieces };
 }
 
 // ---------- timing ----------
-const lead = film.lead ?? 0.5; // silence before each line inside its scene
+const lead = film.lead ?? 0.5; // silence before each line inside its scene (scene.lead overrides)
 const r2 = (n) => Math.round(n * 1000) / 1000;
 let t = 0;
 const scenes = film.scenes.map((s, i) => {
   const id = s.id || `s${i + 1}`;
   const vo = s.say ? voiceLine(s.say, s.voice || film.voice, s.speed || film.speed || 1, s.gap ?? film.gap ?? 0.35, id) : null;
-  const dur = r2(s.dur ?? (vo ? lead + vo.dur + (s.hold ?? film.hold ?? 0.7) : 3));
-  const sc = { ...s, id, start: r2(t), dur, vo, voStart: r2(t + lead) };
+  const ld = s.lead ?? lead;
+  const dur = r2(s.dur ?? (vo ? ld + vo.dur + (s.hold ?? film.hold ?? 0.7) : 3));
+  const sc = { ...s, id, start: r2(t), dur, vo, voStart: r2(t + ld) };
   t += dur;
   return sc;
 });
@@ -148,7 +161,7 @@ function timeWords(sc) {
     let acc = sc.voStart + pc.start + 0.05;
     return words.map((w, k) => {
       const d = (weight[k] / sum) * speak;
-      const o = { text: w, start: r2(acc), end: r2(acc + d) };
+      const o = { text: w, start: r2(acc), end: r2(acc + d), voice: pc.voice, who: pc.who, piece: pc.i };
       acc += d;
       return o;
     });
@@ -163,6 +176,10 @@ function groupsFor(sc) {
   const groups = [];
   let cur = [];
   for (const w of timed) {
+    if (cur.length && cur[cur.length - 1].piece !== w.piece) {
+      groups.push(cur); // a new speaker or piece starts a new caption
+      cur = [];
+    }
     cur.push(w);
     if (cur.length >= max || /[.!?,;:]$/.test(w.text)) {
       groups.push(cur);
@@ -181,7 +198,16 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 // horizontal shows the full width at y (cy-540)-(cy+540), cy = film.frameCY (default 900).
 // Text that must read in both cuts: x 470-1450, y 470-1080 (title-safe in both, above captions).
 // film.frameVY shifts the vertical window down (draw backgrounds to 1920 + frameVY).
-const viewBox = (O) => (O.name === "vertical" ? `420 ${film.frameVY ?? 0} 1080 1920` : `0 ${(film.frameCY ?? 900) - 540} 1920 1080`);
+// film.fonts: [{ family, file, weight }] files in lib/fonts/, shipped with the project
+const fontFaces = () =>
+  (film.fonts || []).map((x) => `@font-face { font-family: "${x.family}"; src: url("assets/fonts/${x.file}") format("woff2"); font-weight: ${x.weight || 400}; font-display: block; }`).join("\n    ");
+
+// film.zoomV (default 1) magnifies the vertical cut around x 960: 1.2 shows x 510-1410.
+const viewBox = (O) => {
+  if (O.name !== "vertical") return `0 ${(film.frameCY ?? 900) - 540} 1920 1080`;
+  const z = film.zoomV ?? 1, w = r2(1080 / z), h = r2(1920 / z);
+  return `${r2(960 - w / 2)} ${film.frameVY ?? 0} ${w} ${h}`;
+};
 
 function sceneHtml(sc, O, idx) {
   const ctx = {
@@ -195,6 +221,8 @@ function sceneHtml(sc, O, idx) {
     index: idx,
     start: sc.start, // global start, for motion that continues across cuts
     words: sc.words.map((w) => ({ text: w.text, start: r2(w.start - sc.start), end: r2(w.end - sc.start) })),
+    // each voiced piece, scene-local: { text, voice, who, start, end } (who speaks when)
+    pieces: sc.vo ? sc.vo.pieces.map((pc) => ({ text: pc.text, voice: pc.voice, who: pc.who, start: r2(sc.voStart - sc.start + pc.start), end: r2(sc.voStart - sc.start + pc.start + pc.dur) })) : [],
     // scene-local time of the first word matching re
     at: (re, k = 0) => {
       const m = sc.words.filter((w) => new RegExp(re, "i").test(w.text))[k];
@@ -206,6 +234,7 @@ function sceneHtml(sc, O, idx) {
   const fadeOut = sc.fadeOut ?? film.fadeOut ?? 0.45;
   return `<template>
   <style>
+    ${fontFaces()}
     #root { position: absolute; inset: 0; overflow: hidden; background: ${film.ground}; }
     #${sc.id}-art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
     ${film.css || ""}
@@ -258,7 +287,9 @@ function captionsHtml(O, groups) {
       const spans = g
         .map((w, j) => `<span id="c${k}-w${j}" class="w">${esc(w.text)}</span>`)
         .join(" ");
-      return `    <div id="c${k}" class="clip cap" data-start="${start}" data-duration="${r2(end - start)}" data-track-index="1"><span id="c${k}-in" class="cap-in">${spans}</span></div>`;
+      const vc = (C.voiceColors || {})[g[0].who] || (C.voiceColors || {})[g[0].voice];
+      const style = vc ? ` style="color:${vc}"` : "";
+      return `    <div id="c${k}" class="clip cap"${style} data-start="${start}" data-duration="${r2(end - start)}" data-track-index="1"><span id="c${k}-in" class="cap-in"${style}>${spans}</span></div>`;
     })
     .join("\n");
   const tweens = groups
@@ -277,6 +308,7 @@ function captionsHtml(O, groups) {
     .join("\n      ");
   return `<template>
   <style>
+    ${fontFaces()}
     #root { position: absolute; inset: 0; pointer-events: none; }
     /* vertical: below y 840 TikTok's action rail leaves only x 120-780 clear */
     .cap { position: absolute; left: ${vertical ? 120 : 0}px; right: ${vertical ? 300 : 0}px; bottom: ${bottom}px; text-align: center; overflow: visible; }
@@ -330,6 +362,11 @@ function indexHtml(O, groups) {
       );
     }),
   );
+  // a music or ambience bed under the whole film
+  const B = film.bed;
+  const bed = B
+    ? `      <audio id="bed" class="clip" src="assets/sfx/${B.file}" data-start="0" data-duration="${total}" data-track-index="5" data-volume="${B.volume ?? 0.2}"${B.fadeIn ? ` data-fade-in="${B.fadeIn}"` : ""}${B.fadeOut ? ` data-fade-out="${B.fadeOut}"` : ""}></audio>`
+    : "";
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -350,6 +387,7 @@ ${hosts}
 ${groups.length ? `      <div id="captions" data-composition-id="captions" data-composition-src="compositions/captions.html" data-start="0" data-duration="${total}" data-track-index="2" data-track-kind="captions" data-width="${O.W}" data-height="${O.H}"></div>` : ""}
 ${vo}
 ${sfx.join("\n")}
+${bed}
     </div>
     <script>
       window.__timelines = window.__timelines || {};
@@ -370,6 +408,11 @@ for (const key of only ? [only] : film.orients || ["v", "h"]) {
   fs.mkdirSync(path.join(dir, "assets", "vo"), { recursive: true });
   fs.mkdirSync(path.join(dir, "assets", "sfx"), { recursive: true });
   fs.copyFileSync(path.join(ROOT, "lib", "gsap.min.js"), path.join(dir, "assets", "gsap.min.js"));
+  if (film.fonts) {
+    fs.mkdirSync(path.join(dir, "assets", "fonts"), { recursive: true });
+    for (const x of film.fonts) fs.copyFileSync(path.join(ROOT, "lib", "fonts", x.file), path.join(dir, "assets", "fonts", x.file));
+  }
+  if (film.bed) fs.copyFileSync(path.join(ROOT, "lib", "sfx", film.bed.file), path.join(dir, "assets", "sfx", film.bed.file));
   for (const sc of scenes) {
     if (sc.vo) fs.copyFileSync(sc.vo.file, path.join(dir, "assets", "vo", `${sc.id}.wav`));
     for (const e of sc.sfx || []) fs.copyFileSync(path.join(ROOT, "lib", "sfx", e.file), path.join(dir, "assets", "sfx", e.file));

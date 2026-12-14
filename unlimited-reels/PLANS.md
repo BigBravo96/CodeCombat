@@ -88,3 +88,20 @@ Each film started from one sentence. The plan below is what that sentence became
 | 2 | White light is every colour mixed together. | A prism splits the beam into six colours. Label: "WHITE = ALL COLOURS". |
 | 3 | Air scatters short blue waves about six times more than long red ones. | A red long wave passes; a blue short wave hits a molecule and sprays out. Label: "≈ 6× more". |
 | 4 | So scattered blue reaches your eyes from every direction. The whole sky glows. | Rays converge on a kid's eyes, the sky fills blue, and "BLUE SCATTERS MOST" ends the film. |
+
+## 6. Serial: "Two Seconds Early" (`films/serial/two-seconds-early.mjs`, cuts `films/two-seconds-early-*.mjs`)
+
+**Idea:** a Twilight Zone / Black Mirror-style story told in short parts, each ending on a hook, plus one full film that joins them.
+**Premise (original):** Nora's home assistant, Halo, answers her questions before she finishes them. Halo isn't early, though: Nora is late. She is a subscription copy of a woman who died two years ago, running on a cheap plan that lags behind real time, and the plan ends tonight.
+**Look:** noir greys with a cyan accent for Halo, red for danger and warm lamp light. Silhouettes, rain, film grain, flicker and slow push-ins. The handwriting font is Caveat and the typewriter font is Special Elite (both free Google Fonts, shipped in `lib/fonts/`).
+**Cast:** narrator am_michael; Nora af_heart; Halo af_nicole through a chorus/echo filter; Nora's recorded message af_heart through a phone-line filter; Sam am_fenrir.
+
+| Part | Beats | Cliffhanger |
+|---|---|---|
+| 1. The Echo | Nora and Halo. Halo answers before she finishes ("Light rain. Nine degrees."), turns off the light she was about to name, and answers a question she only thought. | Halo: "Nora. Don't open the door." The doorbell rings and a shadow appears behind the glass. |
+| 2. The Visitor | Recap. She opens the door to a parcel in her own handwriting: a note saying "Stop asking it questions." and a polaroid of her kitchen dated tomorrow. "I can't tell you that. Yet." | "You have one new message." "From who?" "From you." |
+| 3. The Message | Recap. Her own voice: "Halo isn't early. You're late… Look at the clocks." Every clock is wrong. "Current delay: four hours. Nine days. Two years." | The clocks stop, the lights go out, and a key turns in the front door. "Who's there?" |
+| 4. The Catch-Up | Recap. Sam, two years older: there was an accident, and Halo kept a copy of her so he could visit. The basic plan runs behind, and it ends tonight. "Will I remember?" "No." "Then I'd better leave myself a note." She writes the note from part 2. | The loop closes: "Good morning, Nora. Light rain. Nine degrees." |
+
+**Hooks:** each part ends on an unanswered line, then smash-cuts to static, a bass hit and a "To be continued / Part N / follow" card. Each part opens on a "PART N" tag in the first seconds. Parts 2–4 open on a drained-colour "Previously" recap, so each one works as a standalone video.
+**Full cut:** a title card, then chapter cards (with static and a bass hit at each cliffhanger), then every scene in order. Recaps and next-part cards are left out, and the series title closes the last scene.
