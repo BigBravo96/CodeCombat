@@ -18,6 +18,10 @@ The plans and scripts for all five films are in [PLANS.md](PLANS.md).
 
 > Voice the script with local Kokoro, using `<bf_emma>` at `<0.86>`×. Split any line whose beats must land on words into an array of pieces so each piece is voiced on its own. Let the voice set each scene's length (lead + line + hold). Burn in captions of `<5>` words, one group on screen at a time.
 
+To use your own voice instead:
+
+> Print the recording script for `films/<id>.mjs`. I'll record the lines and put them in `recordings/<id>/`. Then rebuild and render with my voice, and check that the beats still land on my words.
+
 ## 4. Build
 
 > Build the film as `films/<id>.mjs`, starting from `films/_template.mjs`. Draw every scene in SVG and animate it with GSAP: there is no image model, so draw it in code. Keep text inside x 470–1450, y 470–1080 so it reads in both the vertical and horizontal cuts. Give characters squash and stretch, blinks and offsets, and time each action to `at("<word>")`. Then run `node tools/build.mjs films/<id>.mjs`.

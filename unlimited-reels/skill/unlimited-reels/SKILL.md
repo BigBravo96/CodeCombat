@@ -55,6 +55,8 @@ Write the plan into `PLANS.md` before any code:
 
 `tools/build.mjs` voices every `say` with `hyperframes tts` (Kokoro) and caches the clip by text, voice and speed in `cache/vo/`. Each scene's length is lead + clip + hold, so the voice is the clock. A line given as an array is voiced piece by piece and joined with `gap` seconds of silence, which makes every piece's start exact. Word times inside a piece are estimated by character weight; whisper transcription is better if its model can be downloaded (`npx hyperframes transcribe`).
 
+**Your own voice:** run `node tools/build.mjs films/<id>.mjs --script` to print the lines and file names, record them, and save them as `recordings/<id>/s1.m4a`, `s2.m4a` (or `s2-1.m4a`, `s2-2.m4a` for pieces). Any audio format works. The build trims, levels and uses each recording in place of Kokoro, and re-times the scene to it. See `recordings/README.md`.
+
 ## 3. Build: scenes in code
 
 Copy `films/_template.mjs` to `films/<id>.mjs`. Each scene's `draw(ctx)` returns:
@@ -115,7 +117,7 @@ Write a new sentence, add a plan to `PLANS.md`, copy the closest existing film a
 
 | The usual tool | Used here instead |
 |---|---|
-| ElevenLabs voice | Local Kokoro-82M through `hyperframes tts`, plus burned-in captions |
+| ElevenLabs voice | Your own recordings (`recordings/<id>/`), else local Kokoro-82M through `hyperframes tts`, plus burned-in captions |
 | Whisper word timestamps | Each line voiced in pieces; word times inside a piece estimated by character weight |
 | Image model (Midjourney, Flux…) | SVG drawn in code: vector rigs, watercolour washes from turbulence displacement, boiling ink, paper grain |
 | Blender / 3D | 2D layered parallax and camera push-ins in SVG |

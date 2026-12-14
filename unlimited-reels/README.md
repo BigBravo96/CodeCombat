@@ -16,6 +16,7 @@ tools/render.sh films/koi-pond.mjs     # -> renders/koi-pond-vertical.mp4, rende
 | 20-second explainer | Why Is the Sky Blue? | 20 s | [mp4](renders/sky-blue-explainer-vertical.mp4) | [mp4](renders/sky-blue-explainer-horizontal.mp4) |
 
 - **Workflow and rules:** [skill/unlimited-reels/SKILL.md](skill/unlimited-reels/SKILL.md). It is linked as `.claude/skills/unlimited-reels`, so Claude Code loads it in this repository.
+- **Your own voice:** record the lines and drop them in `recordings/<film>/`. See [recordings/README.md](recordings/README.md).
 - **Prompts, in order** (setup, plan, voice, build, fix, render, next film): [PROMPTS.md](PROMPTS.md)
 - **Plans and scripts:** [PLANS.md](PLANS.md)
 - **Pipeline:** `tools/build.mjs` turns a spec into HyperFrames projects in `out/`, `tools/render.sh` checks and renders them, and `lib/art.mjs` holds the drawing helpers.

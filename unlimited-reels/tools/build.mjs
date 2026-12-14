@@ -25,6 +25,48 @@ if (!specPath) {
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const film = (await import(pathToFileURL(path.resolve(specPath)).href)).default;
 
+// ---------- your own voice ----------
+// Put recordings in recordings/<film id>/ named after the scene: s1.m4a, s2.wav ...
+// A line written as pieces can be recorded as one file (s2.m4a) or one file per piece
+// (s2-1.m4a, s2-2.m4a ...); per-piece files keep beats landing exactly on their words.
+// Any format ffmpeg reads works (wav, mp3, m4a, ogg, webm). Missing files fall back to Kokoro.
+const REC_DIR = path.join(ROOT, "recordings", film.id);
+const REC_EXT = [".wav", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".webm", ".flac", ".mp4", ".mov"];
+function findRecording(name) {
+  for (const ext of REC_EXT) {
+    const f = path.join(REC_DIR, name + ext);
+    if (fs.existsSync(f)) return f;
+  }
+  return null;
+}
+if (args.includes("--script")) {
+  console.log(`Recording script for "${film.title}". Save the files in recordings/${film.id}/\n`);
+  film.scenes.forEach((s, i) => {
+    const id = s.id || `s${i + 1}`;
+    if (!s.say) return;
+    if (Array.isArray(s.say)) {
+      console.log(`${id}  (one file ${id}.m4a, or one per piece for exact beats)`);
+      s.say.forEach((t, k) => console.log(`   ${id}-${k + 1}   ${t}`));
+    } else console.log(`${id}   ${s.say}`);
+  });
+  console.log("\nTips: quiet room, phone 20 cm away, one take per file. Leading and trailing silence is trimmed for you.");
+  process.exit(0);
+}
+
+// clean a recording: mono, trim silence at both ends, gentle high-pass, loudness to -16 LUFS
+function useRecording(src) {
+  const key = createHash("sha1").update(fs.readFileSync(src)).digest("hex").slice(0, 12);
+  const out = path.join(ROOT, "cache", "vo", `rec-${key}.wav`);
+  if (!fs.existsSync(out)) {
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    const trim = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05";
+    const af = `highpass=f=70,${trim},areverse,${trim},areverse,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.25`;
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", "44100", "-af", af, out]);
+  }
+  console.log(`  using your recording ${path.relative(ROOT, src)}`);
+  return { file: out, dur: probe(out) };
+}
+
 const ORIENTS = {
   v: { name: "vertical", W: 1080, H: 1920 },
   h: { name: "horizontal", W: 1920, H: 1080 },
@@ -38,7 +80,8 @@ function probe(file) {
       .trim(),
   );
 }
-function voice(text, voiceId, speed) {
+function voice(text, voiceId, speed, rec = null) {
+  if (rec) return useRecording(rec);
   const key = createHash("sha1").update(`${voiceId}|${speed}|${text}`).digest("hex").slice(0, 12);
   const out = path.join(ROOT, "cache", "vo", `${key}.wav`);
   if (!fs.existsSync(out)) {
@@ -53,12 +96,14 @@ function voice(text, voiceId, speed) {
 
 // A line is a string, or an array of pieces voiced one by one and joined with a gap:
 // each piece's span is then exact, so beats can land on it ("One." "Two." "Three.").
-function voiceLine(say, voiceId, speed, gap) {
-  if (!Array.isArray(say)) {
-    const v = voice(say, voiceId, speed);
-    return { ...v, pieces: [{ text: say, start: 0, dur: v.dur }] };
+function voiceLine(say, voiceId, speed, gap, sceneId) {
+  const whole = findRecording(sceneId);
+  if (!Array.isArray(say) || (whole && !say.some((_, i) => findRecording(`${sceneId}-${i + 1}`)))) {
+    const text = Array.isArray(say) ? say.join(" ") : say;
+    const v = voice(text, voiceId, speed, whole);
+    return { ...v, pieces: [{ text, start: 0, dur: v.dur }] };
   }
-  const parts = say.map((t) => voice(t, voiceId, speed));
+  const parts = say.map((t, i) => voice(t, voiceId, speed, findRecording(`${sceneId}-${i + 1}`)));
   const key = createHash("sha1").update(parts.map((x) => x.file).join("|") + gap).digest("hex").slice(0, 12);
   const out = path.join(ROOT, "cache", "vo", `join-${key}.wav`);
   if (!fs.existsSync(out)) {
@@ -82,7 +127,7 @@ const r2 = (n) => Math.round(n * 1000) / 1000;
 let t = 0;
 const scenes = film.scenes.map((s, i) => {
   const id = s.id || `s${i + 1}`;
-  const vo = s.say ? voiceLine(s.say, s.voice || film.voice, s.speed || film.speed || 1, s.gap ?? film.gap ?? 0.35) : null;
+  const vo = s.say ? voiceLine(s.say, s.voice || film.voice, s.speed || film.speed || 1, s.gap ?? film.gap ?? 0.35, id) : null;
   const dur = r2(s.dur ?? (vo ? lead + vo.dur + (s.hold ?? film.hold ?? 0.7) : 3));
   const sc = { ...s, id, start: r2(t), dur, vo, voStart: r2(t + lead) };
   t += dur;
