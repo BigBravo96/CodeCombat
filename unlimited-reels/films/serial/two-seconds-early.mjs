@@ -325,19 +325,22 @@ function clocks(p, dur, o = {}) {
       <g id="${p}-m${i}"><path d="M${x} ${y} L${x} ${f(y - r * 0.76)}" stroke="#111" stroke-width="${f(r * 0.045)}" stroke-linecap="round"/></g>
       <circle cx="${x}" cy="${y}" r="${f(r * 0.06)}" fill="${RED}"/>`;
     js += `tl.set("#${p}-h${i}", { rotation: ${f(ha)}, svgOrigin: "${x} ${y}" }, 0);\ntl.set("#${p}-m${i}", { rotation: ${f(ma)}, svgOrigin: "${x} ${y}" }, 0);\n`;
-    // ordinary ticking until the runaway (or the end)
-    const tickEnd = o.spin ? o.spin[0][0] : dur;
+    // ordinary ticking until the runaway (or the end), then faster and faster: absolute angles, back to back
+    const T = (x) => Math.round(x * 1000) / 1000;
+    const tickEnd = T(o.spin ? o.spin[0][0] : dur);
     const steps = Math.floor(tickEnd / 1.0);
-    if (steps > 0) js += `tl.to("#${p}-m${i}", { rotation: "+=${6 * steps}", duration: ${f(tickEnd)}, ease: "steps(${steps})", svgOrigin: "${x} ${y}" }, 0);\n`;
-    if (o.spin) {
-      // each stage spins faster; the last runs until stop
-      o.spin.forEach(([t0, turns], k) => {
-        const t1 = k + 1 < o.spin.length ? o.spin[k + 1][0] : o.stop ?? dur;
-        const dir = 1;
-        js += `tl.to("#${p}-m${i}", { rotation: "+=${f(360 * turns * (t1 - t0) * (0.8 + i * 0.1) * dir)}", duration: ${f(t1 - t0)}, ease: "none", svgOrigin: "${x} ${y}" }, ${f(t0)});\n`;
-        js += `tl.to("#${p}-h${i}", { rotation: "+=${f(30 * turns * (t1 - t0) * (0.8 + i * 0.1))}", duration: ${f(t1 - t0)}, ease: "none", svgOrigin: "${x} ${y}" }, ${f(t0)});\n`;
-      });
+    let m = ma, h = ha;
+    if (steps > 0) {
+      js += `tl.fromTo("#${p}-m${i}", { rotation: ${f(m)} }, { rotation: ${f(m + 6 * steps)}, duration: ${tickEnd}, ease: "steps(${steps})", svgOrigin: "${x} ${y}" }, 0);\n`;
+      m += 6 * steps;
     }
+    (o.spin || []).forEach(([t0, turns], k) => {
+      const a0 = T(t0), a1 = T(k + 1 < o.spin.length ? o.spin[k + 1][0] : o.stop ?? dur);
+      const dm = 360 * turns * (a1 - a0) * (0.8 + i * 0.1), dh = dm / 12;
+      js += `tl.fromTo("#${p}-m${i}", { rotation: ${f(m)} }, { rotation: ${f(m + dm)}, duration: ${T(a1 - a0)}, ease: "none", svgOrigin: "${x} ${y}", immediateRender: false }, ${a0});\n`;
+      js += `tl.fromTo("#${p}-h${i}", { rotation: ${f(h)} }, { rotation: ${f(h + dh)}, duration: ${T(a1 - a0)}, ease: "none", svgOrigin: "${x} ${y}", immediateRender: false }, ${a0});\n`;
+      m += dm; h += dh;
+    });
   });
   svg += `<rect x="1190" y="700" width="210" height="96" rx="10" fill="#0b0e12" stroke="#22282f" stroke-width="6"/>
     <text id="${p}-dig" x="1295" y="768" font-family="JetBrains Mono" font-weight="700" font-size="54" fill="#7dffb0" text-anchor="middle">4:31</text>`;
