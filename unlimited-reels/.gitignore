@@ -3,3 +3,6 @@ out/
 cache/
 renders/work-*/
 renders/.*.hf-transaction-*/
+# your own voice stays on this machine unless you choose to commit it
+recordings/*/
+renders/with-your-voice/
